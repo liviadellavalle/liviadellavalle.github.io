@@ -24,6 +24,11 @@ svg.i{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:1.4;flex
 
 header{position:sticky;top:0;z-index:20;height:80px;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:0 var(--pad);border-bottom:1px solid transparent;transition:background .3s,border-color .3s}
 header.on{background:rgba(248,244,237,.82);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border-color:var(--line)}
+.left{display:flex;align-items:center;gap:16px;min-width:0}
+.up{display:flex;flex:none;align-items:center;justify-content:center;width:38px;height:38px;border:1px solid var(--plum);color:var(--plum);transition:background .25s,color .25s}
+.up[hidden]{display:none}
+.up svg{width:13px;height:13px}
+.up:hover,.up:focus-visible{background:var(--plum);color:#f8f4ed}
 .brand{display:flex;align-items:baseline;gap:13px;white-space:nowrap}
 .brand b{font:600 12.8px 'Inter Tight',sans-serif;letter-spacing:.24em;text-transform:uppercase}
 header nav{display:flex;gap:36px}
@@ -235,6 +240,8 @@ form{background:#fffdf9;border:1px solid var(--line);padding:36px}
  .right .dot{display:none}
  .brand b{font-size:11.5px;letter-spacing:.18em}
  .brand .cap{display:none}
+ .left{gap:10px}
+ .up{width:34px;height:34px}
  .hero{margin-top:-101px;padding-top:140px}
  .rule{flex-direction:column;gap:4px}
  .intro{flex-direction:column;align-items:flex-start;padding:40px 0 56px}
@@ -259,11 +266,13 @@ form{background:#fffdf9;border:1px solid var(--line);padding:36px}
  .wins{margin-top:64px}
 }
 @media (prefers-reduced-motion:reduce){.rise{animation:none}.run{animation:none;flex-wrap:wrap;justify-content:center;width:auto;padding:0 var(--pad)}.run a.dup{display:none}}
+@media(max-width:400px){header .up:not([hidden])+.brand b{letter-spacing:.08em;font-size:11px}}
+@media(max-width:340px){header{padding-left:14px;padding-right:14px}header .left{gap:8px}header .up{width:30px;height:30px}header .right .box{padding-left:9px;padding-right:9px;letter-spacing:.08em;font-size:10px}header .up:not([hidden])+.brand b{font-size:10.5px;letter-spacing:.04em}}
 </style>
 </head>
 <body>
 <header>
-  <a class="brand" href="#/" data-go><b>Livia Della Valle</b><span class="cap">Studio</span></a>
+  <div class="left"><a class="up" href="#/" aria-label="Back" hidden><svg class="i" viewBox="0 0 12 12" aria-hidden="true"><path d="M11 6H1.5M5.5 2L1.5 6l4 4"/></svg></a><a class="brand" href="#/" data-go><b>Livia Della Valle</b><span class="cap">Studio</span></a></div>
   <nav class="cap" aria-label="Main"><a href="#/work" data-go>Work</a><a href="#/about" data-go>About</a><a href="#/process" data-go>Working with me</a></nav>
   <div class="right cap"><span class="dot">Open for winter</span><a class="box" href="#/contact" data-go>Work with me</a></div>
 </header>
@@ -370,8 +379,8 @@ work: () => `
 
 project: i => { const p = P[i], n = P[(i+1) % P.length]; return `
 <article class="proj">
- <div class="pg rise"><a class="back cap" href="#/work" data-go>${LEFT} All work</a>
-  <div class="rule cap" style="margin-top:46px"><span>${p.fresh ? 'Website concept' : p.url ? 'Concept redesign' : 'In progress'} — 2026</span><span>${p.place}</span></div>
+ <div class="pg rise">
+  <div class="rule cap"><span>${p.fresh ? 'Website concept' : p.url ? 'Concept redesign' : 'In progress'} — 2026</span><span>${p.place}</span></div>
   <h1>${p.name}</h1><p class="sum">${p.sum}</p></div>
  <div class="hero-img rise" style="--d:.2s">${p.img ? `<img class="shot" src="${p.img}" alt="Home page of my ${p.name} concept">` : `<img class="logo" src="${IMG.sip}" alt="${p.name} logo">`}</div>
  ${p.img ? '<p class="note">My concept design. It is not the business’s live website.</p>' : ''}
@@ -453,12 +462,19 @@ function footer() {
 const main = document.querySelector('main'), head = document.querySelector('header'), peek = document.getElementById('peek');
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let path = '';
+/* the list page a project was opened from, so the header arrow can return to the same spot */
+let from = {path:'/', y:0};
+const up = document.querySelector('.up');
 
 function render(to) {
+  const prev = path, prevY = scrollY;
   path = (to || '#/').replace(/^#/, '') || '/';
+  if (path.startsWith('/work/') && prev && !prev.startsWith('/work/')) from = {path:prev, y:prevY};
   const m = path.match(/^\/work\/(.+)$/), i = m ? P.findIndex(p => p.slug === m[1]) : -1;
   const page = i >= 0 ? 'project' : path === '/work' ? 'work' : path === '/about' ? 'about' : path === '/process' ? 'process' : path === '/contact' ? 'contact' : 'home';
   main.innerHTML = PAGES[page](i);
+  up.hidden = page !== 'project';
+  up.setAttribute('href', '#' + from.path);
   hidePeek();
   document.querySelectorAll('header [data-go]').forEach(a => {
     if (!a.classList.contains('brand')) a.classList.toggle('on', path.startsWith(a.getAttribute('href').slice(1)));
@@ -476,6 +492,15 @@ addEventListener('click', e => {
   render(to);
 });
 addEventListener('popstate', () => render(location.hash));
+up.addEventListener('click', e => {
+  if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
+  e.preventDefault();
+  const {path:to, y} = from;
+  try { history.pushState(null, '', '#' + to); } catch {}
+  render('#' + to);
+  scrollTo({top:y, behavior:'instant'});
+  onScroll();
+});
 
 function onScroll() {
   head.classList.toggle('on', scrollY > 8);
